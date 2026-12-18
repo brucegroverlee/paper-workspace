@@ -24,9 +24,19 @@ export interface CanvasConfig {
   showEditorTitleByDefault: boolean;
   /** Select the focused paper's file in the Explorer (this expands the Explorer's folders down to it). */
   revealInExplorer: boolean;
+  /** Select the focused paper's file in File Nesting Explorer too, when that extension is installed. */
+  revealInFileNestingExplorer: boolean;
   /** Canvas background color (`#rrggbb`). */
   canvasBackground: string;
 }
+
+/** Other extensions the host found installed; config panel options for them show only when present. */
+export interface Integrations {
+  /** File Nesting Explorer (`GroverLee.file-nesting-explorer`), in a version with its reveal command. */
+  fileNestingExplorer: boolean;
+}
+
+export const NO_INTEGRATIONS: Integrations = { fileNestingExplorer: false };
 
 /** Config panel defaults ("Reset to defaults"), also filling fields a host did not send. */
 export const DEFAULT_CANVAS_CONFIG: CanvasConfig = {
@@ -39,6 +49,7 @@ export const DEFAULT_CANVAS_CONFIG: CanvasConfig = {
   showFileTitleByDefault: true,
   showEditorTitleByDefault: false,
   revealInExplorer: true,
+  revealInFileNestingExplorer: true,
 };
 
 /** A text edit in Monaco coordinates (1-based lines/columns), all relative to the pre-edit text. */
@@ -57,6 +68,7 @@ export type HostToWebview =
       error?: string;
       settings: EditorSettings;
       config: CanvasConfig;
+      integrations: Integrations;
       /** Webview URI of the folder workspace paths are relative to; media `src` paths resolve against it. */
       mediaRoot: string;
       /** Grammars and theme colors for VS Code-identical highlighting; absent when unavailable (Monaco's own is used). */
@@ -80,7 +92,7 @@ export type HostToWebview =
   | { type: 'docState'; file: string; dirty: boolean; length?: number; ack?: boolean }
   | { type: 'revealNode'; id: string }
   | { type: 'settings'; settings: EditorSettings }
-  | { type: 'config'; config: CanvasConfig }
+  | { type: 'config'; config: CanvasConfig; integrations: Integrations }
   /** Focus returned to the canvas after a host action (e.g. Explorer reveal); re-focus the live editor. */
   | { type: 'restoreFocus' }
   /** Media files were saved or picked (workspace paths); the webview adds media nodes around `position`. */

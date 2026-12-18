@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import { MEDIA_EXTS, WORKSPACE_DIR, isFolderNode, isMediaPath, parseWorkspace, serializeWorkspace, type WorkspaceFile } from '../shared/workspace';
-import type { HostToWebview, TextChange, WebviewToHost } from '../shared/protocol';
+import type { HostToWebview, Integrations, TextChange, WebviewToHost } from '../shared/protocol';
 import type { LanguageRequest } from '../shared/language';
 import { formatReference } from '../shared/reference';
 import { withLines } from '../shared/paths';
@@ -11,6 +11,7 @@ import { LanguageBridge, diagnosticsFor } from './language';
 import { INDEX_REF, gitDiffRef, onGitChange, readGitBase } from './git';
 import { affectsTextmateTheme, readTextmateInit, readTextmateTheme, textmateRequest } from './textmate';
 import { NodeClipboard } from './clipboard';
+import { hasFileNestingExplorer, revealInFileNestingExplorer } from './fileNestingExplorer';
 
 export const CANVAS_VIEW_TYPE = 'paperWorkspace.canvas';
 
@@ -141,10 +142,12 @@ class CanvasSession {
         if (e.affectsConfiguration('editor')) this.post({ type: 'settings', settings: editorSettings() });
         if (e.affectsConfiguration('paperWorkspace.gitDiffBase')) this.scheduleGitRefresh();
         if (affectsTextmateTheme(e)) void this.postTextmateTheme();
-        if (['minNodeWidth', 'minNodeHeight', 'newFileWidth', 'newFileHeight', 'focusPercent', 'canvasBackground', 'showFileTitleByDefault', 'showEditorTitleByDefault', 'revealInExplorer'].some((k) => e.affectsConfiguration(`paperWorkspace.${k}`))) {
-          this.post({ type: 'config', config: canvasConfig() });
+        if (['minNodeWidth', 'minNodeHeight', 'newFileWidth', 'newFileHeight', 'focusPercent', 'canvasBackground', 'showFileTitleByDefault', 'showEditorTitleByDefault', 'revealInExplorer', 'revealInFileNestingExplorer'].some((k) => e.affectsConfiguration(`paperWorkspace.${k}`))) {
+          this.postConfig();
         }
       }),
+      // File Nesting Explorer installed or removed: show or hide its config panel option.
+      vscode.extensions.onDidChange(() => this.postConfig()),
       onGitChange(() => this.scheduleGitRefresh()),
       // Git work done outside VS Code (terminal, another tool) can be noticed late; re-check when coming back.
       vscode.window.onDidChangeWindowState((s) => s.focused && this.scheduleGitRefresh()),
@@ -219,6 +222,10 @@ class CanvasSession {
     else void this.panel.webview.postMessage(message);
   }
 
+  private postConfig() {
+    this.post({ type: 'config', config: canvasConfig(), integrations: integrations() });
+  }
+
   /** Public so integration tests can drive the host side without a real webview UI. */
   async onMessage(m: WebviewToHost) {
     this.received.set(m.type, (this.received.get(m.type) ?? 0) + 1);
@@ -236,6 +243,7 @@ class CanvasSession {
           error,
           settings: editorSettings(),
           config: canvasConfig(),
+          integrations: integrations(),
           mediaRoot,
           textmate,
         } satisfies HostToWebview);
@@ -344,7 +352,7 @@ class CanvasSession {
           await updateCanvasConfig(m.config);
         } catch (e) {
           void vscode.window.showWarningMessage(`Paper Workspace: could not save the configuration: ${(e as Error).message}`);
-          this.post({ type: 'config', config: canvasConfig() });
+          this.postConfig();
         }
         break;
       case 'nodeFocused':
@@ -355,7 +363,7 @@ class CanvasSession {
         break;
       case 'revealInExplorer':
         this.lastRevealed = undefined; // an explicit request always reveals
-        await this.revealInExplorer(m.path);
+        await this.revealInExplorer(m.path, true);
         break;
       case 'relinkFile':
         await this.relinkFile(m.file);
@@ -480,20 +488,25 @@ class CanvasSession {
   private revealTimer: NodeJS.Timeout | undefined;
   private lastRevealed: { file: string; at: number } | undefined;
 
-  /** Select the focused paper's file in the Explorer, then give keyboard focus back to the canvas. */
+  /** Select the focused paper's file in the Explorer and/or File Nesting Explorer, then give keyboard focus back to the canvas. */
   private scheduleExplorerReveal(file: string) {
-    if (!canvasConfig().revealInExplorer) return;
+    const config = canvasConfig();
+    if (!config.revealInExplorer && !(config.revealInFileNestingExplorer && hasFileNestingExplorer())) return;
     clearTimeout(this.revealTimer);
     // Debounced: selection changes arrive in bursts (click, box-select, reveal after add).
-    this.revealTimer = setTimeout(() => void this.revealInExplorer(file), 150);
+    this.revealTimer = setTimeout(() => void this.revealInExplorer(file, config.revealInExplorer), 150);
   }
 
-  private async revealInExplorer(file: string) {
+  /** `native`: also reveal in VS Code's own Explorer (File Nesting Explorer follows its own setting). */
+  private async revealInExplorer(file: string, native: boolean) {
     const now = Date.now();
     if (this.lastRevealed?.file === file && now - this.lastRevealed.at < 1000) return;
     this.lastRevealed = { file, at: now };
     const uri = this.store.resolveWorkspacePath(this.document.uri, file);
     if (!vscode.workspace.getWorkspaceFolder(uri)) return; // the Explorer only shows workspace files
+    // It does not take focus, so the canvas keeps it.
+    if (canvasConfig().revealInFileNestingExplorer && hasFileNestingExplorer()) await revealInFileNestingExplorer(uri);
+    if (!native) return;
     try {
       // `revealInExplorer` also focuses the Explorer; take focus back so typing in the paper continues.
       await vscode.commands.executeCommand('revealInExplorer', uri);
@@ -817,4 +830,8 @@ function isSameOrInside(uri: vscode.Uri, parent: vscode.Uri) {
   const a = norm(uri.path);
   const b = norm(parent.path);
   return a === b || a.startsWith(b + '/');
+}
+
+function integrations(): Integrations {
+  return { fileNestingExplorer: hasFileNestingExplorer() };
 }

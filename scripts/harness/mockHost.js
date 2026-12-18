@@ -89,7 +89,9 @@
     if (i) workspace.edges.push({ id: `ml${i}`, source: `m${i - 1}`, target: id, sourceSide: 'right', targetSide: 'left' });
   }
   const settings = { fontFamily: "Consolas, 'Courier New', monospace", fontSize: 14, lineHeight: 19, tabSize: 2 };
-  let config = { minNodeWidth: 50, minNodeHeight: 50, focusPercent: 95, canvasBackground: '#e4e5e8', showFileTitleByDefault: true, showEditorTitleByDefault: false, revealInExplorer: true };
+  let config = { minNodeWidth: 50, minNodeHeight: 50, focusPercent: 95, canvasBackground: '#e4e5e8', showFileTitleByDefault: true, showEditorTitleByDefault: false, revealInExplorer: true, revealInFileNestingExplorer: true };
+  // `?nesting` pretends File Nesting Explorer is installed (its config panel option shows).
+  const integrations = { fileNestingExplorer: new URLSearchParams(location.search).has('nesting') };
   const log = [];
   const send = (m) => setTimeout(() => window.postMessage(m, '*'), 5);
 
@@ -169,7 +171,7 @@
           return void fetch('./tm/init.json')
             .then((r) => (r.ok ? r.json() : undefined))
             .catch(() => undefined)
-            .then((textmate) => send({ type: 'init', workspace, settings, config, mediaRoot: '', textmate }));
+            .then((textmate) => send({ type: 'init', workspace, settings, config, integrations, mediaRoot: '', textmate }));
         case 'textmate': {
           const { request } = m;
           const url = request.kind === 'grammar' ? `./tm/${request.scopeName}.json` : `./tm/lang.${request.languageId}.json`;
@@ -205,7 +207,7 @@
           return;
         case 'setConfig':
           config = { ...config, ...m.config };
-          return send({ type: 'config', config });
+          return send({ type: 'config', config, integrations });
         // The real host shows a quick pick; here the file reappears under a new name.
         case 'relinkFile': {
           const newFile = m.file.replace(/(\.[^./]+)?$/, '.moved$1');

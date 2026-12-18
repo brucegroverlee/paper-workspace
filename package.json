@@ -2,7 +2,7 @@
   "name": "paper-workspace",
   "displayName": "Paper Workspace",
   "description": "Open code as movable, editable 'papers' on an infinite canvas. Each paper is a live Monaco editor bound to a range of lines in a real file.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "GroverLee",
   "preview": true,
   "license": "MIT",
@@ -46,6 +46,11 @@
           "type": "boolean",
           "default": true,
           "description": "Select the file of the focused paper in the Explorer, like 'explorer.autoReveal' does for normal editors. This expands the Explorer's folders down to the file."
+        },
+        "paperWorkspace.revealInFileNestingExplorer": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Select the file of the focused paper in the [File Nesting Explorer](https://marketplace.visualstudio.com/items?itemName=GroverLee.file-nesting-explorer) panel, when that extension is installed. Independent of `#paperWorkspace.revealInExplorer#`, so the File Nesting Explorer can follow the canvas while the Explorer does not. Also editable from the canvas configuration panel (shown only when File Nesting Explorer is installed)."
         },
         "paperWorkspace.minNodeWidth": {
           "type": "number",

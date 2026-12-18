@@ -58,7 +58,7 @@ import {
   isLockableType,
 } from '../shared/workspace';
 import { isAbsoluteWorkspacePath } from '../shared/paths';
-import { DEFAULT_CANVAS_CONFIG, type CanvasConfig, type EditorSettings, type HostToWebview } from '../shared/protocol';
+import { DEFAULT_CANVAS_CONFIG, NO_INTEGRATIONS, type CanvasConfig, type EditorSettings, type HostToWebview, type Integrations } from '../shared/protocol';
 import { absolutePos, alignNodes, arrange, cloneTrees, copyTrees, dropNodes, dropTargetFor, fitGroups, isLockedIn, isWithin, reparent, sizeOf, type AlignOp } from './boardLayout';
 import { mergeCopies, mergeTags, snapshotNodes } from './clipboard';
 import { GroupNode, MediaNode, ShapeNode, TextNode, editWhenMounted } from './BoardNodes';
@@ -500,6 +500,7 @@ export function App() {
   const [help, setHelp] = useState(false);
   const [resizingId, setResizingId] = useState<string | null>(null);
   const [config, setConfig] = useState<CanvasConfig>(DEFAULT_CANVAS_CONFIG);
+  const [integrations, setIntegrations] = useState<Integrations>(NO_INTEGRATIONS);
   /** Side panel beside the toolbar (one at a time). */
   const [panel, setPanel] = useState<'config' | 'shapes' | null>(null);
   const togglePanel = useCallback((p: 'config' | 'shapes') => setPanel((o) => (o === p ? null : p)), []);
@@ -606,6 +607,7 @@ export function App() {
           mediaRootRef.current = m.mediaRoot ?? '';
           setSettings(m.settings);
           if (m.config) setConfig({ ...DEFAULT_CANVAS_CONFIG, ...m.config });
+          setIntegrations({ ...NO_INTEGRATIONS, ...m.integrations });
           applyWorkspace(m.workspace, m.error);
           if (!initialViewport && m.workspace.nodes.length) {
             requestAnimationFrame(() => rf.fitView({ padding: clearOfToolbar(0.15), maxZoom: 1 }));
@@ -619,6 +621,7 @@ export function App() {
           break;
         case 'config':
           setConfig({ ...DEFAULT_CANVAS_CONFIG, ...m.config, ...pendingConfig.current?.patch }); // unsent edits win over the echo
+          setIntegrations({ ...NO_INTEGRATIONS, ...m.integrations });
           break;
         case 'mediaAdded':
           void addMedia(m.srcs, m.position);
@@ -1864,7 +1867,7 @@ export function App() {
           snapshotBusy={!!snapshot}
           onSnapshot={(scope) => void takeSnapshot(scope)}
         />
-        {panel === 'config' && <ConfigPanel config={config} onChange={changeConfig} onClose={() => setPanel(null)} />}
+        {panel === 'config' && <ConfigPanel config={config} integrations={integrations} onChange={changeConfig} onClose={() => setPanel(null)} />}
         {panel === 'shapes' && <ShapesPanel onAdd={(shape) => addShape(shape)} onClose={() => setPanel(null)} />}
         {snapshot && <div className="pw-toast">Taking a snapshot…</div>}
         {!snapshot && snapshotNote && <div className={snapshotNote.error ? 'pw-banner' : 'pw-toast'}>{snapshotNote.text}</div>}

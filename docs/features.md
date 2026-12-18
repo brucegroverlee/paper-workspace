@@ -59,6 +59,9 @@ Everything Paper Workspace can do today. For a quick overview, see the [README](
 - **Ctrl+S** in a canvas saves the layout and every changed file on it.
 - **Explorer sync** (on by default): selecting or clicking into a paper selects its file in the Explorer, expanding its
   folders ("Reveal file in Explorer" in the ⚙ panel, setting `paperWorkspace.revealInExplorer`).
+- **File Nesting Explorer sync** (on by default, when the File Nesting Explorer extension is installed): selecting a file,
+  editor or folder paper also selects it in the File Nesting Explorer panel, independently of the Explorer sync above
+  ("Reveal file in File Nesting Explorer" in the ⚙ panel, setting `paperWorkspace.revealInFileNestingExplorer`).
 
 ## Settings
 
